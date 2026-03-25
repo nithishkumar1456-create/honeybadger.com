@@ -1,0 +1,2071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HoneyBadger — Inventory Management</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #1a1a24;
+    --bg4: #22222f;
+    --surface: #1e1e2a;
+    --surface2: #252535;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0f0f8;
+    --text2: #9090b0;
+    --text3: #5a5a7a;
+    --amber: #f5a623;
+    --amber2: #ffc94a;
+    --amber-dim: rgba(245,166,35,0.15);
+    --amber-dim2: rgba(245,166,35,0.08);
+    --green: #2ecc71;
+    --green-dim: rgba(46,204,113,0.15);
+    --red: #e74c3c;
+    --red-dim: rgba(231,76,60,0.15);
+    --blue: #3498db;
+    --blue-dim: rgba(52,152,219,0.15);
+    --purple: #9b59b6;
+    --purple-dim: rgba(155,89,182,0.15);
+    --radius: 10px;
+    --radius-lg: 16px;
+    --font: 'Space Grotesk', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+    --sidebar-w: 240px;
+    --transition: 0.2s cubic-bezier(0.4,0,0.2,1);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font); background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; }
+  button { font-family:var(--font); cursor:pointer; border:none; outline:none; }
+  input, select, textarea { font-family:var(--font); outline:none; }
+  a { text-decoration:none; color:inherit; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width:4px; height:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border2); border-radius:99px; }
+
+  /* ══════════════════════════════════════
+     LOGIN PAGE
+  ══════════════════════════════════════ */
+  #login-page {
+    position:fixed; inset:0; z-index:1000;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--bg);
+  }
+  #three-canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .login-card {
+    position:relative; z-index:2;
+    background:rgba(17,17,24,0.75);
+    backdrop-filter:blur(24px);
+    border:1px solid rgba(245,166,35,0.2);
+    border-radius:24px;
+    padding:48px 44px;
+    width:420px;
+    box-shadow:0 0 80px rgba(245,166,35,0.08), 0 32px 64px rgba(0,0,0,0.6);
+  }
+  .login-logo {
+    display:flex; align-items:center; gap:10px; margin-bottom:32px;
+  }
+  .login-logo .logo-icon {
+    width:40px; height:40px;
+    background:linear-gradient(135deg,#f5a623,#e6880a);
+    border-radius:10px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:20px;
+  }
+  .login-logo .logo-text { font-size:22px; font-weight:700; letter-spacing:-0.5px; }
+  .login-logo .logo-text span { color:var(--amber); }
+  .login-subtitle { font-size:13px; color:var(--text2); margin-bottom:32px; }
+  .form-group { margin-bottom:20px; }
+  .form-group label { display:block; font-size:12px; font-weight:500; color:var(--text2); margin-bottom:8px; letter-spacing:0.5px; text-transform:uppercase; }
+  .form-group input {
+    width:100%; padding:12px 16px;
+    background:rgba(255,255,255,0.04);
+    border:1px solid var(--border2);
+    border-radius:var(--radius);
+    color:var(--text); font-size:14px;
+    transition:var(--transition);
+  }
+  .form-group input:focus { border-color:var(--amber); background:rgba(245,166,35,0.05); }
+  .form-group input::placeholder { color:var(--text3); }
+  .login-btn {
+    width:100%; padding:13px;
+    background:linear-gradient(135deg,#f5a623,#e6880a);
+    color:#000; font-size:14px; font-weight:700;
+    border-radius:var(--radius); letter-spacing:0.3px;
+    transition:var(--transition);
+    margin-top:8px;
+  }
+  .login-btn:hover { transform:translateY(-1px); box-shadow:0 8px 24px rgba(245,166,35,0.3); }
+  .login-btn:active { transform:translateY(0); }
+  .login-btn:disabled { opacity:0.6; cursor:not-allowed; transform:none; }
+  .login-error {
+    background:var(--red-dim); border:1px solid rgba(231,76,60,0.3);
+    border-radius:var(--radius); padding:10px 14px;
+    font-size:12px; color:#ff6b6b; margin-bottom:16px;
+    display:none;
+  }
+  .login-demo-hint {
+    margin-top:20px; text-align:center;
+    font-size:12px; color:var(--text3);
+  }
+  .login-demo-hint span { color:var(--amber); cursor:pointer; }
+  .login-demo-hint span:hover { text-decoration:underline; }
+
+  /* ══════════════════════════════════════
+     APP SHELL
+  ══════════════════════════════════════ */
+  #app { display:none; min-height:100vh; }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    position:fixed; left:0; top:0; bottom:0;
+    width:var(--sidebar-w);
+    background:var(--bg2);
+    border-right:1px solid var(--border);
+    display:flex; flex-direction:column;
+    z-index:100;
+    transition:transform var(--transition);
+  }
+  .sidebar-logo {
+    padding:20px 20px 16px;
+    display:flex; align-items:center; gap:10px;
+    border-bottom:1px solid var(--border);
+  }
+  .sidebar-logo .s-icon {
+    width:32px; height:32px;
+    background:linear-gradient(135deg,#f5a623,#e6880a);
+    border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; flex-shrink:0;
+  }
+  .sidebar-logo .s-name { font-size:16px; font-weight:700; letter-spacing:-0.3px; }
+  .sidebar-logo .s-name span { color:var(--amber); }
+
+  .sidebar-nav { flex:1; overflow-y:auto; padding:12px 8px; }
+  .nav-section-label {
+    font-size:10px; font-weight:600; color:var(--text3);
+    letter-spacing:1px; text-transform:uppercase;
+    padding:16px 12px 8px;
+  }
+  .nav-item {
+    display:flex; align-items:center; gap:10px;
+    padding:9px 12px; border-radius:var(--radius);
+    font-size:13px; font-weight:500; color:var(--text2);
+    cursor:pointer; transition:var(--transition);
+    margin-bottom:2px;
+  }
+  .nav-item:hover { background:var(--bg3); color:var(--text); }
+  .nav-item.active { background:var(--amber-dim); color:var(--amber); }
+  .nav-item .nav-icon { width:18px; text-align:center; font-size:15px; flex-shrink:0; }
+  .nav-badge {
+    margin-left:auto; background:var(--red);
+    color:#fff; font-size:10px; font-weight:700;
+    padding:2px 7px; border-radius:99px;
+  }
+
+  .sidebar-user {
+    padding:12px 16px;
+    border-top:1px solid var(--border);
+    display:flex; align-items:center; gap:10px;
+  }
+  .user-avatar {
+    width:32px; height:32px; border-radius:50%;
+    background:linear-gradient(135deg,#f5a623,#9b59b6);
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; font-weight:700; color:#fff; flex-shrink:0;
+  }
+  .user-info { flex:1; min-width:0; }
+  .user-info .u-name { font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .user-info .u-role {
+    font-size:10px; color:var(--text3);
+    text-transform:uppercase; letter-spacing:0.5px;
+  }
+  .user-role-badge {
+    font-size:9px; font-weight:600; padding:2px 6px;
+    border-radius:4px; text-transform:uppercase; letter-spacing:0.5px;
+  }
+  .role-admin { background:var(--amber-dim); color:var(--amber); }
+  .role-manager { background:var(--blue-dim); color:var(--blue); }
+  .role-sales { background:var(--green-dim); color:var(--green); }
+  .logout-btn {
+    padding:6px 8px; border-radius:var(--radius);
+    background:transparent; color:var(--text3);
+    font-size:16px; transition:var(--transition);
+    flex-shrink:0;
+  }
+  .logout-btn:hover { color:var(--red); background:var(--red-dim); }
+
+  /* ── MAIN CONTENT ── */
+  .main-content {
+    margin-left:var(--sidebar-w);
+    min-height:100vh;
+    display:flex; flex-direction:column;
+  }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    position:sticky; top:0; z-index:50;
+    background:rgba(10,10,15,0.8);
+    backdrop-filter:blur(20px);
+    border-bottom:1px solid var(--border);
+    padding:0 24px;
+    height:56px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .topbar-title { font-size:16px; font-weight:600; }
+  .topbar-right { display:flex; align-items:center; gap:12px; }
+  .topbar-search {
+    display:flex; align-items:center; gap:8px;
+    background:var(--bg3); border:1px solid var(--border);
+    border-radius:var(--radius); padding:7px 12px;
+    width:240px; transition:var(--transition);
+  }
+  .topbar-search:focus-within { border-color:var(--amber); }
+  .topbar-search input { background:transparent; border:none; color:var(--text); font-size:13px; width:100%; }
+  .topbar-search input::placeholder { color:var(--text3); }
+  .notif-btn {
+    width:36px; height:36px; border-radius:var(--radius);
+    background:var(--bg3); border:1px solid var(--border);
+    color:var(--text2); font-size:16px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; position:relative; transition:var(--transition);
+  }
+  .notif-btn:hover { border-color:var(--amber); color:var(--amber); }
+  .notif-dot {
+    position:absolute; top:6px; right:6px;
+    width:7px; height:7px; border-radius:50%;
+    background:var(--amber); border:2px solid var(--bg);
+  }
+
+  /* ── PAGE ── */
+  .page { flex:1; padding:24px; display:none; }
+  .page.active { display:block; }
+
+  /* ══════════════════════════════════════
+     DASHBOARD
+  ══════════════════════════════════════ */
+  .stats-grid {
+    display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px;
+  }
+  .stat-card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius-lg);
+    padding:20px;
+    transition:var(--transition);
+  }
+  .stat-card:hover { border-color:var(--border2); transform:translateY(-2px); }
+  .stat-card .sc-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .stat-card .sc-label { font-size:12px; color:var(--text2); font-weight:500; }
+  .stat-card .sc-icon {
+    width:36px; height:36px; border-radius:10px;
+    display:flex; align-items:center; justify-content:center; font-size:16px;
+  }
+  .sc-amber { background:var(--amber-dim); }
+  .sc-green { background:var(--green-dim); }
+  .sc-red { background:var(--red-dim); }
+  .sc-blue { background:var(--blue-dim); }
+  .stat-card .sc-val { font-size:28px; font-weight:700; line-height:1; margin-bottom:6px; }
+  .stat-card .sc-sub { font-size:12px; color:var(--text3); }
+  .sc-sub .up { color:var(--green); }
+  .sc-sub .down { color:var(--red); }
+
+  .dash-grid { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:24px; }
+  .dash-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+
+  .card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius-lg);
+    overflow:hidden;
+  }
+  .card-head {
+    padding:16px 20px;
+    border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .card-head h3 { font-size:14px; font-weight:600; }
+  .card-head .ch-sub { font-size:12px; color:var(--text3); }
+  .card-body { padding:20px; }
+
+  /* Mini chart bar */
+  .bar-chart { display:flex; align-items:flex-end; gap:6px; height:120px; padding-bottom:4px; }
+  .bar-wrap { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; }
+  .bar {
+    width:100%; border-radius:4px 4px 0 0;
+    background:linear-gradient(180deg,var(--amber),var(--amber-dim));
+    transition:height 0.6s cubic-bezier(0.4,0,0.2,1);
+  }
+  .bar-label { font-size:10px; color:var(--text3); }
+
+  /* Line chart */
+  .line-chart-wrap { position:relative; }
+
+  /* Activity feed */
+  .activity-item {
+    display:flex; align-items:flex-start; gap:12px;
+    padding:10px 0;
+    border-bottom:1px solid var(--border);
+  }
+  .activity-item:last-child { border-bottom:none; }
+  .act-dot {
+    width:8px; height:8px; border-radius:50%;
+    margin-top:6px; flex-shrink:0;
+  }
+  .act-text { font-size:13px; }
+  .act-sub { font-size:11px; color:var(--text3); margin-top:2px; }
+
+  /* Low stock */
+  .low-item {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 0; border-bottom:1px solid var(--border);
+    font-size:13px;
+  }
+  .low-item:last-child { border-bottom:none; }
+  .stock-pill {
+    font-size:11px; font-weight:600; padding:3px 8px; border-radius:99px;
+  }
+  .pill-critical { background:var(--red-dim); color:var(--red); }
+  .pill-warning { background:rgba(245,166,35,0.15); color:var(--amber); }
+
+  /* ══════════════════════════════════════
+     INVENTORY TABLE
+  ══════════════════════════════════════ */
+  .page-head {
+    display:flex; align-items:center; justify-content:space-between; margin-bottom:20px;
+  }
+  .page-head h2 { font-size:20px; font-weight:700; }
+  .page-head .ph-sub { font-size:13px; color:var(--text3); margin-top:2px; }
+
+  .table-toolbar {
+    display:flex; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap;
+  }
+  .search-input {
+    display:flex; align-items:center; gap:8px;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); padding:8px 12px; flex:1; min-width:200px;
+  }
+  .search-input input { background:transparent; border:none; color:var(--text); font-size:13px; width:100%; }
+  .search-input input::placeholder { color:var(--text3); }
+  .filter-select {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); padding:8px 12px;
+    color:var(--text); font-size:13px; cursor:pointer;
+  }
+  .filter-select option { background:var(--bg2); }
+
+  .btn {
+    display:inline-flex; align-items:center; gap:6px;
+    padding:8px 16px; border-radius:var(--radius);
+    font-size:13px; font-weight:500; transition:var(--transition);
+    cursor:pointer;
+  }
+  .btn-primary {
+    background:linear-gradient(135deg,#f5a623,#e6880a);
+    color:#000; font-weight:700;
+  }
+  .btn-primary:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(245,166,35,0.25); }
+  .btn-ghost { background:var(--surface); border:1px solid var(--border); color:var(--text2); }
+  .btn-ghost:hover { border-color:var(--border2); color:var(--text); }
+  .btn-danger { background:var(--red-dim); border:1px solid rgba(231,76,60,0.3); color:var(--red); }
+  .btn-danger:hover { background:rgba(231,76,60,0.25); }
+
+  .data-table { width:100%; border-collapse:collapse; }
+  .data-table th {
+    text-align:left; padding:10px 14px;
+    font-size:11px; font-weight:600; color:var(--text3);
+    text-transform:uppercase; letter-spacing:0.5px;
+    border-bottom:1px solid var(--border);
+    white-space:nowrap;
+  }
+  .data-table td {
+    padding:12px 14px; font-size:13px;
+    border-bottom:1px solid var(--border);
+    vertical-align:middle;
+  }
+  .data-table tbody tr { transition:var(--transition); }
+  .data-table tbody tr:hover { background:rgba(255,255,255,0.02); }
+  .data-table tbody tr:last-child td { border-bottom:none; }
+
+  .sku-badge {
+    font-family:var(--mono); font-size:11px;
+    background:var(--bg3); border:1px solid var(--border);
+    padding:2px 7px; border-radius:5px; color:var(--text2);
+  }
+  .qty-badge { font-weight:600; }
+  .qty-ok { color:var(--green); }
+  .qty-warn { color:var(--amber); }
+  .qty-crit { color:var(--red); }
+
+  .action-btns { display:flex; gap:6px; }
+  .icon-btn {
+    width:28px; height:28px; border-radius:7px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:13px; transition:var(--transition);
+    border:1px solid var(--border); cursor:pointer;
+    background:transparent; color:var(--text3);
+  }
+  .icon-btn:hover { border-color:var(--amber); color:var(--amber); background:var(--amber-dim); }
+  .icon-btn.del:hover { border-color:var(--red); color:var(--red); background:var(--red-dim); }
+
+  .pagination {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 0 0; font-size:12px; color:var(--text3);
+  }
+  .pag-btns { display:flex; gap:4px; }
+  .pag-btn {
+    width:30px; height:30px; border-radius:7px;
+    display:flex; align-items:center; justify-content:center;
+    border:1px solid var(--border); background:transparent;
+    color:var(--text2); font-size:12px; cursor:pointer; transition:var(--transition);
+  }
+  .pag-btn:hover, .pag-btn.active { border-color:var(--amber); color:var(--amber); background:var(--amber-dim); }
+  .pag-btn:disabled { opacity:0.3; cursor:not-allowed; }
+
+  /* ══════════════════════════════════════
+     MODAL
+  ══════════════════════════════════════ */
+  .modal-overlay {
+    position:fixed; inset:0; z-index:500;
+    background:rgba(0,0,0,0.7);
+    backdrop-filter:blur(8px);
+    display:none; align-items:center; justify-content:center;
+  }
+  .modal-overlay.open { display:flex; }
+  .modal {
+    background:var(--bg2); border:1px solid var(--border2);
+    border-radius:var(--radius-lg); width:480px; max-width:90vw;
+    max-height:85vh; overflow-y:auto;
+    animation:modal-in 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+  @keyframes modal-in {
+    from { transform:scale(0.95) translateY(8px); opacity:0; }
+    to { transform:scale(1) translateY(0); opacity:1; }
+  }
+  .modal-head {
+    padding:20px 24px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .modal-head h3 { font-size:16px; font-weight:700; }
+  .modal-close {
+    width:28px; height:28px; border-radius:7px;
+    background:var(--bg3); color:var(--text2);
+    border:1px solid var(--border); font-size:14px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; transition:var(--transition);
+  }
+  .modal-close:hover { color:var(--red); border-color:rgba(231,76,60,0.4); }
+  .modal-body { padding:24px; }
+  .modal-footer {
+    padding:16px 24px; border-top:1px solid var(--border);
+    display:flex; justify-content:flex-end; gap:10px;
+  }
+  .mform-group { margin-bottom:18px; }
+  .mform-group label { display:block; font-size:12px; font-weight:500; color:var(--text2); margin-bottom:7px; letter-spacing:0.3px; }
+  .mform-group input, .mform-group select, .mform-group textarea {
+    width:100%; padding:10px 14px;
+    background:var(--bg3); border:1px solid var(--border2);
+    border-radius:var(--radius); color:var(--text); font-size:13px;
+    transition:var(--transition);
+  }
+  .mform-group input:focus, .mform-group select:focus, .mform-group textarea:focus {
+    border-color:var(--amber); background:rgba(245,166,35,0.04);
+  }
+  .mform-group select option { background:var(--bg2); }
+  .mform-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+
+  /* ══════════════════════════════════════
+     SUPPLIERS
+  ══════════════════════════════════════ */
+  .suppliers-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .supplier-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius-lg); padding:20px;
+    cursor:pointer; transition:var(--transition);
+  }
+  .supplier-card:hover { border-color:var(--amber); transform:translateY(-2px); }
+  .sup-avatar {
+    width:44px; height:44px; border-radius:12px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:18px; margin-bottom:14px;
+  }
+  .sup-name { font-size:14px; font-weight:600; margin-bottom:4px; }
+  .sup-contact { font-size:12px; color:var(--text3); margin-bottom:12px; }
+  .sup-stats { display:flex; gap:16px; }
+  .sup-stat { font-size:11px; color:var(--text3); }
+  .sup-stat strong { font-size:14px; font-weight:700; color:var(--text); display:block; }
+  .sup-status-dot {
+    width:8px; height:8px; border-radius:50%;
+    display:inline-block; margin-right:5px;
+  }
+
+  /* ══════════════════════════════════════
+     WAREHOUSES
+  ══════════════════════════════════════ */
+  .warehouse-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; }
+  .warehouse-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius-lg); overflow:hidden;
+    transition:var(--transition);
+  }
+  .warehouse-card:hover { border-color:var(--border2); }
+  .wh-header { padding:20px; display:flex; align-items:flex-start; justify-content:space-between; }
+  .wh-name { font-size:15px; font-weight:700; margin-bottom:4px; }
+  .wh-loc { font-size:12px; color:var(--text3); }
+  .wh-icon { font-size:28px; }
+  .wh-capacity-bar { margin:0 20px; }
+  .cap-label { display:flex; justify-content:space-between; font-size:11px; color:var(--text3); margin-bottom:6px; }
+  .cap-track {
+    height:6px; background:var(--bg3); border-radius:99px; overflow:hidden;
+  }
+  .cap-fill { height:100%; border-radius:99px; transition:width 1s ease; }
+  .wh-stats { display:grid; grid-template-columns:repeat(3,1fr); padding:16px 20px; gap:12px; border-top:1px solid var(--border); margin-top:16px; }
+  .whs-item { text-align:center; }
+  .whs-val { font-size:18px; font-weight:700; }
+  .whs-label { font-size:11px; color:var(--text3); margin-top:2px; }
+
+  /* ══════════════════════════════════════
+     ITEM TRACKING / TIMELINE
+  ══════════════════════════════════════ */
+  .tracking-header { display:flex; gap:16px; margin-bottom:24px; align-items:flex-start; }
+  .tracking-item-info {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius-lg); padding:20px; flex:1;
+  }
+  .timeline-wrap { position:relative; padding-left:28px; }
+  .tl-line {
+    position:absolute; left:8px; top:0; bottom:0;
+    width:2px; background:var(--border2);
+    border-radius:1px;
+  }
+  .tl-item { position:relative; padding-bottom:24px; }
+  .tl-item:last-child { padding-bottom:0; }
+  .tl-dot {
+    position:absolute; left:-24px; top:2px;
+    width:14px; height:14px; border-radius:50%;
+    border:2px solid var(--bg2);
+  }
+  .tl-content {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); padding:14px 16px;
+  }
+  .tl-title { font-size:13px; font-weight:600; margin-bottom:4px; }
+  .tl-meta { font-size:12px; color:var(--text3); display:flex; gap:16px; }
+  .tl-badge {
+    font-size:11px; font-weight:600; padding:2px 8px;
+    border-radius:99px; margin-left:auto;
+  }
+
+  /* ══════════════════════════════════════
+     ANALYTICS
+  ══════════════════════════════════════ */
+  .analytics-grid { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:16px; }
+  .analytics-grid2 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+  .chart-svg { width:100%; height:180px; }
+  .prediction-badge {
+    display:inline-flex; align-items:center; gap:6px;
+    background:var(--purple-dim); border:1px solid rgba(155,89,182,0.3);
+    color:var(--purple); font-size:11px; font-weight:500;
+    padding:4px 10px; border-radius:99px;
+  }
+  .forecast-bar { margin-bottom:12px; }
+  .fb-label { display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px; }
+  .fb-track { height:8px; background:var(--bg3); border-radius:99px; overflow:hidden; }
+  .fb-fill { height:100%; border-radius:99px; }
+
+  /* ══════════════════════════════════════
+     ADMIN PANEL
+  ══════════════════════════════════════ */
+  .users-table-wrap {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius-lg); overflow:hidden;
+  }
+
+  /* ══════════════════════════════════════
+     CHATBOT
+  ══════════════════════════════════════ */
+  .chat-fab {
+    position:fixed; bottom:28px; right:28px; z-index:200;
+    width:54px; height:54px; border-radius:50%;
+    background:linear-gradient(135deg,#f5a623,#e6880a);
+    border:none; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; box-shadow:0 8px 32px rgba(245,166,35,0.35);
+    transition:var(--transition);
+  }
+  .chat-fab:hover { transform:scale(1.08); }
+  .chat-fab .fab-notif {
+    position:absolute; top:-2px; right:-2px;
+    width:16px; height:16px; border-radius:50%;
+    background:var(--red); border:2px solid var(--bg);
+    font-size:9px; color:#fff; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  .chat-window {
+    position:fixed; bottom:96px; right:28px; z-index:200;
+    width:360px; height:500px;
+    background:var(--bg2);
+    border:1px solid var(--border2);
+    border-radius:var(--radius-lg);
+    display:none; flex-direction:column;
+    overflow:hidden;
+    box-shadow:0 24px 64px rgba(0,0,0,0.5);
+    animation:chat-in 0.2s cubic-bezier(0.4,0,0.2,1);
+  }
+  @keyframes chat-in {
+    from { transform:scale(0.9) translateY(16px); opacity:0; }
+    to { transform:scale(1) translateY(0); opacity:1; }
+  }
+  .chat-window.open { display:flex; }
+  .chat-head {
+    padding:14px 16px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:10px;
+  }
+  .chat-avatar {
+    width:34px; height:34px; border-radius:50%;
+    background:linear-gradient(135deg,#f5a623,#9b59b6);
+    display:flex; align-items:center; justify-content:center; font-size:16px;
+  }
+  .chat-info .ci-name { font-size:13px; font-weight:600; }
+  .chat-info .ci-status { font-size:11px; color:var(--green); }
+  .chat-close { margin-left:auto; width:26px; height:26px; border-radius:6px; background:transparent; border:1px solid var(--border); color:var(--text3); cursor:pointer; font-size:13px; display:flex; align-items:center; justify-content:center; transition:var(--transition); }
+  .chat-close:hover { color:var(--red); }
+
+  .chat-messages { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .chat-msg { max-width:80%; }
+  .chat-msg.bot { align-self:flex-start; }
+  .chat-msg.user { align-self:flex-end; }
+  .msg-bubble {
+    padding:10px 14px; border-radius:12px; font-size:13px; line-height:1.5;
+  }
+  .bot .msg-bubble { background:var(--bg3); border:1px solid var(--border); border-radius:4px 12px 12px 12px; }
+  .user .msg-bubble { background:linear-gradient(135deg,#f5a623,#e6880a); color:#000; font-weight:500; border-radius:12px 4px 12px 12px; }
+  .msg-time { font-size:10px; color:var(--text3); margin-top:4px; padding:0 4px; }
+  .bot .msg-time { text-align:left; }
+  .user .msg-time { text-align:right; }
+
+  .chat-suggestions { display:flex; flex-wrap:wrap; gap:6px; padding:0 16px 8px; }
+  .chat-sugg {
+    font-size:11px; padding:5px 10px;
+    background:var(--bg3); border:1px solid var(--border);
+    border-radius:99px; cursor:pointer; color:var(--text2);
+    transition:var(--transition);
+  }
+  .chat-sugg:hover { border-color:var(--amber); color:var(--amber); background:var(--amber-dim); }
+
+  .chat-input-wrap {
+    padding:12px; border-top:1px solid var(--border);
+    display:flex; gap:8px; align-items:center;
+  }
+  .chat-input-wrap input {
+    flex:1; background:var(--bg3); border:1px solid var(--border);
+    border-radius:var(--radius); padding:8px 12px;
+    color:var(--text); font-size:13px; transition:var(--transition);
+  }
+  .chat-input-wrap input:focus { border-color:var(--amber); }
+  .chat-send {
+    width:34px; height:34px; border-radius:var(--radius);
+    background:var(--amber); color:#000; font-size:15px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; border:none; transition:var(--transition); flex-shrink:0;
+  }
+  .chat-send:hover { background:var(--amber2); }
+
+  .typing-indicator { display:flex; gap:4px; align-items:center; padding:4px 0; }
+  .typing-dot { width:6px; height:6px; border-radius:50%; background:var(--text3); animation:typing 1.2s infinite; }
+  .typing-dot:nth-child(2) { animation-delay:0.2s; }
+  .typing-dot:nth-child(3) { animation-delay:0.4s; }
+  @keyframes typing { 0%,60%,100%{transform:translateY(0);opacity:0.4} 30%{transform:translateY(-6px);opacity:1} }
+
+  /* ══════════════════════════════════════
+     TOAST
+  ══════════════════════════════════════ */
+  .toast-container { position:fixed; top:20px; right:20px; z-index:999; display:flex; flex-direction:column; gap:8px; }
+  .toast {
+    display:flex; align-items:center; gap:10px;
+    padding:12px 16px; border-radius:var(--radius);
+    font-size:13px; font-weight:500;
+    animation:toast-in 0.3s ease;
+    min-width:260px; max-width:380px;
+    box-shadow:0 8px 32px rgba(0,0,0,0.4);
+  }
+  @keyframes toast-in { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+  .toast-success { background:var(--green-dim); border:1px solid rgba(46,204,113,0.3); color:var(--green); }
+  .toast-error { background:var(--red-dim); border:1px solid rgba(231,76,60,0.3); color:var(--red); }
+  .toast-info { background:var(--amber-dim); border:1px solid rgba(245,166,35,0.3); color:var(--amber); }
+
+  /* ══════════════════════════════════════
+     LOADING SKELETON
+  ══════════════════════════════════════ */
+  .skeleton { background:var(--bg3); border-radius:6px; animation:shimmer 1.5s infinite; }
+  @keyframes shimmer {
+    0%{opacity:0.5} 50%{opacity:1} 100%{opacity:0.5}
+  }
+
+  /* ══════════════════════════════════════
+     RESPONSIVE
+  ══════════════════════════════════════ */
+  @media(max-width:1100px) {
+    .stats-grid { grid-template-columns:repeat(2,1fr); }
+    .dash-grid { grid-template-columns:1fr; }
+    .analytics-grid { grid-template-columns:1fr; }
+    .analytics-grid2 { grid-template-columns:1fr 1fr; }
+    .suppliers-grid { grid-template-columns:repeat(2,1fr); }
+  }
+  @media(max-width:768px) {
+    :root { --sidebar-w:0px; }
+    .sidebar { transform:translateX(-240px); }
+    .sidebar.open { transform:translateX(0); --sidebar-w:240px; }
+    .main-content { margin-left:0; }
+    .stats-grid { grid-template-columns:1fr 1fr; }
+    .warehouse-grid { grid-template-columns:1fr; }
+    .suppliers-grid { grid-template-columns:1fr; }
+    .chat-window { right:8px; bottom:80px; width:calc(100vw - 16px); }
+    .chat-fab { right:16px; bottom:16px; }
+  }
+
+  /* Page transitions */
+  .page { animation:page-in 0.3s ease; }
+  @keyframes page-in { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* Empty state */
+  .empty-state { text-align:center; padding:48px 24px; color:var(--text3); }
+  .empty-state .es-icon { font-size:40px; margin-bottom:12px; }
+  .empty-state .es-text { font-size:14px; }
+
+  /* Role guard hidden */
+  .admin-only { display:none; }
+  .manager-up { display:none; }
+</style>
+</head>
+<body>
+
+<!-- ═══════ LOGIN PAGE ═══════ -->
+<div id="login-page">
+  <canvas id="three-canvas"></canvas>
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-icon">🦡</div>
+      <div class="logo-text">Honey<span>Badger</span></div>
+    </div>
+    <p class="login-subtitle">Inventory Management Platform — Sign in to continue</p>
+    <div class="login-error" id="login-error"></div>
+    <div class="form-group">
+      <label>Email Address</label>
+      <input type="email" id="login-email" placeholder="you@company.com" value="admin@honeybadger.io">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="••••••••" value="password123">
+    </div>
+    <button class="login-btn" id="login-btn" onclick="doLogin()">Sign In →</button>
+    <p class="login-demo-hint">
+      Demo: <span onclick="setDemo('admin')">Admin</span> ·
+      <span onclick="setDemo('manager')">Manager</span> ·
+      <span onclick="setDemo('sales')">Sales</span>
+    </p>
+  </div>
+</div>
+
+<!-- ═══════ APP SHELL ═══════ -->
+<div id="app">
+  <!-- Sidebar -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="s-icon">🦡</div>
+      <div class="s-name">Honey<span>Badger</span></div>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-section-label">Overview</div>
+      <div class="nav-item active" onclick="navigate('dashboard')">
+        <span class="nav-icon">📊</span> Dashboard
+      </div>
+
+      <div class="nav-section-label">Inventory</div>
+      <div class="nav-item" onclick="navigate('inventory')">
+        <span class="nav-icon">📦</span> Inventory
+        <span class="nav-badge">3</span>
+      </div>
+      <div class="nav-item" onclick="navigate('suppliers')">
+        <span class="nav-icon">🏭</span> Suppliers
+      </div>
+      <div class="nav-item" onclick="navigate('warehouses')">
+        <span class="nav-icon">🏗️</span> Warehouses
+      </div>
+      <div class="nav-item" onclick="navigate('tracking')">
+        <span class="nav-icon">🔍</span> Item Tracking
+      </div>
+
+      <div class="nav-section-label">Insights</div>
+      <div class="nav-item" onclick="navigate('analytics')">
+        <span class="nav-icon">📈</span> Analytics
+      </div>
+
+      <div class="nav-section-label manager-up" id="nav-admin-section">Admin</div>
+      <div class="nav-item admin-only" id="nav-admin" onclick="navigate('admin')">
+        <span class="nav-icon">⚙️</span> Admin Panel
+      </div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-avatar" id="user-avatar">AD</div>
+      <div class="user-info">
+        <div class="u-name" id="user-name">Admin User</div>
+        <div class="u-role" id="user-role-label">admin</div>
+      </div>
+      <button class="logout-btn" onclick="doLogout()" title="Logout">⏻</button>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <div class="main-content">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div class="topbar-title" id="page-title">Dashboard</div>
+      <div class="topbar-right">
+        <div class="topbar-search">
+          <span style="color:var(--text3);font-size:13px">🔍</span>
+          <input type="text" placeholder="Search inventory…" id="global-search">
+        </div>
+        <div class="notif-btn" title="Notifications">
+          🔔<span class="notif-dot"></span>
+        </div>
+        <span class="user-role-badge role-admin" id="role-badge">ADMIN</span>
+      </div>
+    </div>
+
+    <!-- Pages -->
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div style="padding:0 0 20px">
+        <h2 style="font-size:22px;font-weight:700">Good morning, <span id="greet-name">Admin</span> 👋</h2>
+        <p style="font-size:13px;color:var(--text3);margin-top:4px">Here's what's happening in your inventory today.</p>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="sc-top">
+            <span class="sc-label">Total SKUs</span>
+            <div class="sc-icon sc-amber">📦</div>
+          </div>
+          <div class="sc-val">4,821</div>
+          <div class="sc-sub"><span class="up">↑ 3.2%</span> vs last month</div>
+        </div>
+        <div class="stat-card">
+          <div class="sc-top">
+            <span class="sc-label">Low Stock Alerts</span>
+            <div class="sc-icon sc-red">⚠️</div>
+          </div>
+          <div class="sc-val" style="color:var(--red)">23</div>
+          <div class="sc-sub"><span class="down">↑ 5 new</span> since yesterday</div>
+        </div>
+        <div class="stat-card">
+          <div class="sc-top">
+            <span class="sc-label">Monthly Revenue</span>
+            <div class="sc-icon sc-green">💰</div>
+          </div>
+          <div class="sc-val" style="color:var(--green)">$284K</div>
+          <div class="sc-sub"><span class="up">↑ 12.8%</span> MoM growth</div>
+        </div>
+        <div class="stat-card">
+          <div class="sc-top">
+            <span class="sc-label">Active Warehouses</span>
+            <div class="sc-icon sc-blue">🏗️</div>
+          </div>
+          <div class="sc-val">6</div>
+          <div class="sc-sub">2 near capacity</div>
+        </div>
+      </div>
+      <div class="dash-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Stock Movement</h3>
+              <div class="ch-sub">Last 7 days inbound vs outbound</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="bar-chart" id="stock-bar-chart"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Low Stock Items</h3>
+          </div>
+          <div class="card-body" style="padding:12px 20px">
+            <div class="low-item">
+              <div>
+                <div style="font-size:13px;font-weight:500">Wireless Earbuds Pro</div>
+                <div style="font-size:11px;color:var(--text3)">SKU: WEP-2024-B</div>
+              </div>
+              <span class="stock-pill pill-critical">4 left</span>
+            </div>
+            <div class="low-item">
+              <div>
+                <div style="font-size:13px;font-weight:500">USB-C Hub 7-Port</div>
+                <div style="font-size:11px;color:var(--text3)">SKU: UCH-7P-S</div>
+              </div>
+              <span class="stock-pill pill-critical">7 left</span>
+            </div>
+            <div class="low-item">
+              <div>
+                <div style="font-size:13px;font-weight:500">Mechanical Keyboard TKL</div>
+                <div style="font-size:11px;color:var(--text3)">SKU: MKB-TKL-R</div>
+              </div>
+              <span class="stock-pill pill-warning">12 left</span>
+            </div>
+            <div class="low-item">
+              <div>
+                <div style="font-size:13px;font-weight:500">Laptop Stand Aluminum</div>
+                <div style="font-size:11px;color:var(--text3)">SKU: LSA-ALM-1</div>
+              </div>
+              <span class="stock-pill pill-warning">18 left</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dash-grid2">
+        <div class="card">
+          <div class="card-head"><h3>Recent Activity</h3></div>
+          <div class="card-body" style="padding:12px 20px">
+            <div class="activity-item">
+              <div class="act-dot" style="background:var(--green)"></div>
+              <div>
+                <div class="act-text">Stock replenished — <strong>USB-C Hub</strong></div>
+                <div class="act-sub">200 units · Warehouse Alpha · 2m ago</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="act-dot" style="background:var(--amber)"></div>
+              <div>
+                <div class="act-text">New supplier added — <strong>TechVision Ltd</strong></div>
+                <div class="act-sub">Added by Maria Chen · 18m ago</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="act-dot" style="background:var(--red)"></div>
+              <div>
+                <div class="act-text">Low stock alert triggered — <strong>Earbuds Pro</strong></div>
+                <div class="act-sub">Threshold: 10 units · 1h ago</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="act-dot" style="background:var(--blue)"></div>
+              <div>
+                <div class="act-text">Order fulfilled — <strong>PO-8821</strong></div>
+                <div class="act-sub">142 items shipped · 3h ago</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Warehouse Capacity</h3></div>
+          <div class="card-body">
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+                  <span>Warehouse Alpha</span><span style="color:var(--amber)">82%</span>
+                </div>
+                <div class="cap-track"><div class="cap-fill" style="width:82%;background:linear-gradient(90deg,var(--amber),#e6880a)"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+                  <span>Warehouse Beta</span><span style="color:var(--green)">47%</span>
+                </div>
+                <div class="cap-track"><div class="cap-fill" style="width:47%;background:linear-gradient(90deg,var(--green),#27ae60)"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+                  <span>Warehouse Gamma</span><span style="color:var(--red)">91%</span>
+                </div>
+                <div class="cap-track"><div class="cap-fill" style="width:91%;background:linear-gradient(90deg,var(--red),#c0392b)"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+                  <span>Warehouse Delta</span><span style="color:var(--blue)">33%</span>
+                </div>
+                <div class="cap-track"><div class="cap-fill" style="width:33%;background:linear-gradient(90deg,var(--blue),#2980b9)"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INVENTORY -->
+    <div class="page" id="page-inventory">
+      <div class="page-head">
+        <div>
+          <h2>Inventory</h2>
+          <div class="ph-sub">4,821 products across 6 warehouses</div>
+        </div>
+        <div class="manager-up" id="inv-add-btn">
+          <button class="btn btn-primary" onclick="openAddInventory()">+ Add Product</button>
+        </div>
+      </div>
+      <div class="table-toolbar">
+        <div class="search-input">
+          <span style="color:var(--text3)">🔍</span>
+          <input type="text" placeholder="Search by name, SKU…" id="inv-search" oninput="filterInventory()">
+        </div>
+        <select class="filter-select" id="inv-filter-wh" onchange="filterInventory()">
+          <option value="">All Warehouses</option>
+          <option>Alpha</option><option>Beta</option><option>Gamma</option><option>Delta</option>
+        </select>
+        <select class="filter-select" id="inv-filter-cat" onchange="filterInventory()">
+          <option value="">All Categories</option>
+          <option>Electronics</option><option>Accessories</option><option>Peripherals</option><option>Cables</option>
+        </select>
+        <button class="btn btn-ghost">⬇ Export</button>
+      </div>
+      <div class="card">
+        <table class="data-table" id="inv-table">
+          <thead>
+            <tr>
+              <th>Product Name</th>
+              <th>SKU</th>
+              <th>Category</th>
+              <th>Qty</th>
+              <th>Warehouse</th>
+              <th>Price</th>
+              <th>Status</th>
+              <th class="manager-up">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inv-tbody"></tbody>
+        </table>
+        <div class="pagination" style="padding:14px 16px 14px">
+          <span id="inv-pag-info" style="font-size:12px;color:var(--text3)">Showing 1–10 of 48</span>
+          <div class="pag-btns" id="inv-pag-btns"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUPPLIERS -->
+    <div class="page" id="page-suppliers">
+      <div class="page-head">
+        <div>
+          <h2>Suppliers</h2>
+          <div class="ph-sub">12 active supplier relationships</div>
+        </div>
+        <button class="btn btn-primary manager-up" onclick="openAddSupplier()">+ Add Supplier</button>
+      </div>
+      <div class="suppliers-grid" id="suppliers-grid"></div>
+    </div>
+
+    <!-- WAREHOUSES -->
+    <div class="page" id="page-warehouses">
+      <div class="page-head">
+        <div>
+          <h2>Warehouses</h2>
+          <div class="ph-sub">6 active locations, 3 countries</div>
+        </div>
+        <button class="btn btn-primary admin-only">+ New Warehouse</button>
+      </div>
+      <div class="warehouse-grid" id="warehouses-grid"></div>
+    </div>
+
+    <!-- ITEM TRACKING -->
+    <div class="page" id="page-tracking">
+      <div class="page-head">
+        <div>
+          <h2>Item Tracking</h2>
+          <div class="ph-sub">Stock movement history and audit trail</div>
+        </div>
+      </div>
+      <div class="tracking-header">
+        <div class="tracking-item-info">
+          <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+            <div style="width:48px;height:48px;background:var(--amber-dim);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px">📦</div>
+            <div>
+              <div style="font-size:15px;font-weight:700">Wireless Earbuds Pro</div>
+              <div style="font-size:12px;color:var(--text3);margin-top:2px">SKU: WEP-2024-B · Electronics</div>
+            </div>
+            <span class="stock-pill pill-critical" style="margin-left:auto">4 in stock</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+            <div style="background:var(--bg3);border-radius:var(--radius);padding:12px;text-align:center">
+              <div style="font-size:20px;font-weight:700;color:var(--green)">+342</div>
+              <div style="font-size:11px;color:var(--text3);margin-top:2px">Total Received</div>
+            </div>
+            <div style="background:var(--bg3);border-radius:var(--radius);padding:12px;text-align:center">
+              <div style="font-size:20px;font-weight:700;color:var(--red)">−338</div>
+              <div style="font-size:11px;color:var(--text3);margin-top:2px">Total Dispatched</div>
+            </div>
+            <div style="background:var(--bg3);border-radius:var(--radius);padding:12px;text-align:center">
+              <div style="font-size:20px;font-weight:700;color:var(--amber)">$79.99</div>
+              <div style="font-size:11px;color:var(--text3);margin-top:2px">Unit Price</div>
+            </div>
+          </div>
+        </div>
+        <div style="width:240px">
+          <div class="card" style="height:100%">
+            <div class="card-head"><h3>Search Item</h3></div>
+            <div class="card-body">
+              <div class="search-input" style="margin-bottom:10px">
+                <span style="font-size:13px;color:var(--text3)">🔍</span>
+                <input type="text" placeholder="SKU or name…">
+              </div>
+              <button class="btn btn-primary" style="width:100%;justify-content:center">Track Item</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Movement Timeline</h3></div>
+        <div class="card-body" style="padding:24px">
+          <div class="timeline-wrap">
+            <div class="tl-line"></div>
+            <div id="timeline-items"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ANALYTICS -->
+    <div class="page" id="page-analytics">
+      <div class="page-head">
+        <div>
+          <h2>Analytics</h2>
+          <div class="ph-sub">Performance insights & forecasts</div>
+        </div>
+        <span class="prediction-badge">✨ AI Predictions Active</span>
+      </div>
+      <div class="analytics-grid">
+        <div class="card">
+          <div class="card-head">
+            <div><h3>Revenue Trend</h3><div class="ch-sub">Last 12 months</div></div>
+          </div>
+          <div class="card-body">
+            <svg class="chart-svg" viewBox="0 0 500 160" id="revenue-chart">
+              <defs>
+                <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f5a623" stop-opacity="0.3"/>
+                  <stop offset="100%" stop-color="#f5a623" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Category Breakdown</h3></div>
+          <div class="card-body">
+            <svg viewBox="0 0 200 160" style="width:100%;max-height:160px" id="donut-chart"></svg>
+          </div>
+        </div>
+      </div>
+      <div class="analytics-grid2">
+        <div class="card">
+          <div class="card-head"><h3>Top Products</h3></div>
+          <div class="card-body" style="padding:12px 20px" id="top-products"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div><h3>AI Forecast</h3><div class="ch-sub" style="color:var(--purple)">Next 30 days</div></div>
+          </div>
+          <div class="card-body" id="forecast-bars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Stock Turnover</h3></div>
+          <div class="card-body">
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;justify-content:space-between;font-size:13px"><span>Electronics</span><strong style="color:var(--amber)">8.2x</strong></div>
+              <div style="display:flex;justify-content:space-between;font-size:13px"><span>Accessories</span><strong style="color:var(--green)">12.4x</strong></div>
+              <div style="display:flex;justify-content:space-between;font-size:13px"><span>Peripherals</span><strong style="color:var(--blue)">6.8x</strong></div>
+              <div style="display:flex;justify-content:space-between;font-size:13px"><span>Cables</span><strong style="color:var(--text2)">4.1x</strong></div>
+              <div style="font-size:11px;color:var(--text3);margin-top:6px;padding-top:10px;border-top:1px solid var(--border)">Turnover ratio = Annual Sales / Avg Inventory</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMIN -->
+    <div class="page admin-only" id="page-admin">
+      <div class="page-head">
+        <div>
+          <h2>Admin Panel</h2>
+          <div class="ph-sub">User management & system settings</div>
+        </div>
+        <button class="btn btn-primary" onclick="openAddUser()">+ Add User</button>
+      </div>
+      <div class="users-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Warehouses</th>
+              <th>Last Active</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chatbot FAB -->
+<button class="chat-fab" id="chat-fab" onclick="toggleChat()">
+  🤖
+  <span class="fab-notif">1</span>
+</button>
+
+<!-- Chat Window -->
+<div class="chat-window" id="chat-window">
+  <div class="chat-head">
+    <div class="chat-avatar">🤖</div>
+    <div class="chat-info">
+      <div class="ci-name">HoneyBadger AI</div>
+      <div class="ci-status">● Online</div>
+    </div>
+    <button class="chat-close" onclick="toggleChat()">✕</button>
+  </div>
+  <div class="chat-messages" id="chat-messages">
+    <div class="chat-msg bot">
+      <div class="msg-bubble">Hi! I'm your inventory assistant. Ask me anything about your stock, suppliers, or warehouse data 📦</div>
+      <div class="msg-time">Just now</div>
+    </div>
+  </div>
+  <div class="chat-suggestions">
+    <span class="chat-sugg" onclick="sendSuggestion(this)">How many items left?</span>
+    <span class="chat-sugg" onclick="sendSuggestion(this)">Low stock items?</span>
+    <span class="chat-sugg" onclick="sendSuggestion(this)">Top supplier?</span>
+    <span class="chat-sugg" onclick="sendSuggestion(this)">Revenue this month?</span>
+  </div>
+  <div class="chat-input-wrap">
+    <input type="text" id="chat-input" placeholder="Ask about your inventory…" onkeydown="if(event.key==='Enter')sendChat()">
+    <button class="chat-send" onclick="sendChat()">➤</button>
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="inventory-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="inv-modal-title">Add Product</h3>
+      <button class="modal-close" onclick="closeModal('inventory-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="mform-row">
+        <div class="mform-group"><label>Product Name</label><input id="inv-f-name" placeholder="e.g. Wireless Earbuds Pro"></div>
+        <div class="mform-group"><label>SKU</label><input id="inv-f-sku" placeholder="e.g. WEP-2024-B"></div>
+      </div>
+      <div class="mform-row">
+        <div class="mform-group"><label>Category</label>
+          <select id="inv-f-cat"><option>Electronics</option><option>Accessories</option><option>Peripherals</option><option>Cables</option></select>
+        </div>
+        <div class="mform-group"><label>Warehouse</label>
+          <select id="inv-f-wh"><option>Alpha</option><option>Beta</option><option>Gamma</option><option>Delta</option></select>
+        </div>
+      </div>
+      <div class="mform-row">
+        <div class="mform-group"><label>Quantity</label><input id="inv-f-qty" type="number" placeholder="0"></div>
+        <div class="mform-group"><label>Price (USD)</label><input id="inv-f-price" type="number" placeholder="0.00"></div>
+      </div>
+      <div class="mform-group"><label>Description</label><textarea id="inv-f-desc" rows="3" placeholder="Optional product description…" style="resize:vertical"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('inventory-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveInventoryItem()">Save Product</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="supplier-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add Supplier</h3>
+      <button class="modal-close" onclick="closeModal('supplier-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="mform-row">
+        <div class="mform-group"><label>Company Name</label><input placeholder="e.g. TechVision Ltd"></div>
+        <div class="mform-group"><label>Contact Person</label><input placeholder="e.g. John Smith"></div>
+      </div>
+      <div class="mform-row">
+        <div class="mform-group"><label>Email</label><input type="email" placeholder="contact@company.com"></div>
+        <div class="mform-group"><label>Phone</label><input placeholder="+1 (555) 000-0000"></div>
+      </div>
+      <div class="mform-group"><label>Address</label><input placeholder="Full address"></div>
+      <div class="mform-row">
+        <div class="mform-group"><label>Category</label>
+          <select><option>Electronics</option><option>Hardware</option><option>Logistics</option></select>
+        </div>
+        <div class="mform-group"><label>Payment Terms</label>
+          <select><option>Net 30</option><option>Net 60</option><option>COD</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('supplier-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSupplier()">Add Supplier</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="user-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add User</h3>
+      <button class="modal-close" onclick="closeModal('user-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="mform-row">
+        <div class="mform-group"><label>Full Name</label><input placeholder="John Doe"></div>
+        <div class="mform-group"><label>Email</label><input type="email" placeholder="john@company.com"></div>
+      </div>
+      <div class="mform-row">
+        <div class="mform-group"><label>Role</label>
+          <select><option>sales</option><option>manager</option><option>admin</option></select>
+        </div>
+        <div class="mform-group"><label>Warehouse Access</label>
+          <select><option>All</option><option>Alpha</option><option>Beta</option><option>Gamma</option></select>
+        </div>
+      </div>
+      <div class="mform-group"><label>Temporary Password</label><input type="password" placeholder="Min 8 characters"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('user-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveUser()">Create User</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<!-- THREE.JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+// ══════════════════════════════════════
+// STATE
+// ══════════════════════════════════════
+const STATE = {
+  user: null,
+  role: null,
+  token: null,
+  currentPage: 'dashboard',
+  invPage: 1,
+  invData: [],
+  invFiltered: [],
+};
+
+const DEMO_USERS = {
+  admin: { name:'Alex Morgan', role:'admin', email:'admin@honeybadger.io', initials:'AM' },
+  manager: { name:'Maria Chen', role:'manager', email:'manager@honeybadger.io', initials:'MC' },
+  sales: { name:'Sam Patel', role:'sales', email:'sales@honeybadger.io', initials:'SP' },
+};
+
+// ══════════════════════════════════════
+// THREE.JS BACKGROUND
+// ══════════════════════════════════════
+(function initThree() {
+  const canvas = document.getElementById('three-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+  renderer.setClearColor(0x0a0a0f, 1);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 1000);
+  camera.position.z = 18;
+
+  const resize = () => {
+    renderer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+  };
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Floating boxes
+  const boxes = [];
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  for (let i = 0; i < 28; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: Math.random() > 0.6 ? 0xf5a623 : 0x22222f,
+      wireframe: Math.random() > 0.4,
+      transparent: true,
+      opacity: Math.random() * 0.4 + 0.1
+    });
+    const mesh = new THREE.Mesh(boxGeo, mat);
+    mesh.position.set(
+      (Math.random() - 0.5) * 40,
+      (Math.random() - 0.5) * 25,
+      (Math.random() - 0.5) * 20
+    );
+    mesh.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+    const scale = Math.random() * 1.5 + 0.3;
+    mesh.scale.setScalar(scale);
+    mesh.userData = {
+      vx: (Math.random()-.5)*.01,
+      vy: (Math.random()-.5)*.008,
+      rx: (Math.random()-.5)*.005,
+      ry: (Math.random()-.5)*.005,
+    };
+    scene.add(mesh);
+    boxes.push(mesh);
+  }
+
+  // Particle field
+  const ptGeo = new THREE.BufferGeometry();
+  const pts = [];
+  for (let i = 0; i < 300; i++) {
+    pts.push((Math.random()-.5)*60, (Math.random()-.5)*40, (Math.random()-.5)*40);
+  }
+  ptGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const ptMat = new THREE.PointsMaterial({ color:0xf5a623, size:0.08, transparent:true, opacity:0.5 });
+  scene.add(new THREE.Points(ptGeo, ptMat));
+
+  let t = 0;
+  const animate = () => {
+    requestAnimationFrame(animate);
+    t += 0.005;
+    boxes.forEach((b, i) => {
+      b.position.x += b.userData.vx;
+      b.position.y += b.userData.vy;
+      b.rotation.x += b.userData.rx;
+      b.rotation.y += b.userData.ry;
+      if (Math.abs(b.position.x) > 22) b.userData.vx *= -1;
+      if (Math.abs(b.position.y) > 14) b.userData.vy *= -1;
+    });
+    camera.position.x = Math.sin(t * 0.3) * 2;
+    camera.position.y = Math.cos(t * 0.2) * 1;
+    camera.lookAt(0, 0, 0);
+    renderer.render(scene, camera);
+  };
+  animate();
+})();
+
+// ══════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════
+function setDemo(role) {
+  const u = DEMO_USERS[role];
+  document.getElementById('login-email').value = u.email;
+  document.getElementById('login-password').value = 'password123';
+}
+
+async function doLogin() {
+  const email = document.getElementById('login-email').value;
+  const pass = document.getElementById('login-password').value;
+  const btn = document.getElementById('login-btn');
+  const err = document.getElementById('login-error');
+
+  if (!email || !pass) { showLoginError('Please enter email and password'); return; }
+  err.style.display = 'none';
+  btn.textContent = 'Signing in…'; btn.disabled = true;
+
+  // Simulate API call to POST /auth/login/
+  await delay(1200);
+
+  // Demo role detection
+  let user = null;
+  if (email.includes('admin')) user = DEMO_USERS.admin;
+  else if (email.includes('manager')) user = DEMO_USERS.manager;
+  else if (email.includes('sales')) user = DEMO_USERS.sales;
+  else user = DEMO_USERS.admin; // default
+
+  if (pass.length < 3) { btn.textContent = 'Sign In →'; btn.disabled = false; showLoginError('Invalid credentials'); return; }
+
+  STATE.user = user;
+  STATE.role = user.role;
+  STATE.token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo.' + user.role;
+  localStorage.setItem('hb_token', STATE.token);
+  localStorage.setItem('hb_user', JSON.stringify(user));
+
+  initApp();
+}
+
+function doLogout() {
+  STATE.user = null; STATE.role = null; STATE.token = null;
+  localStorage.removeItem('hb_token');
+  localStorage.removeItem('hb_user');
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login-page').style.display = 'flex';
+  document.getElementById('login-btn').textContent = 'Sign In →';
+  document.getElementById('login-btn').disabled = false;
+}
+
+function showLoginError(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg; el.style.display = 'block';
+  document.getElementById('login-btn').textContent = 'Sign In →';
+  document.getElementById('login-btn').disabled = false;
+}
+
+// ══════════════════════════════════════
+// INIT APP
+// ══════════════════════════════════════
+function initApp() {
+  const u = STATE.user;
+  document.getElementById('login-page').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+
+  // Set user info
+  document.getElementById('user-avatar').textContent = u.initials;
+  document.getElementById('user-name').textContent = u.name;
+  document.getElementById('user-role-label').textContent = u.role;
+  document.getElementById('greet-name').textContent = u.name.split(' ')[0];
+
+  const rb = document.getElementById('role-badge');
+  rb.textContent = u.role.toUpperCase();
+  rb.className = 'user-role-badge role-' + u.role;
+
+  // Role-based UI
+  applyRoleUI();
+
+  // Init data
+  initInventoryData();
+  renderInventoryTable();
+  renderSuppliers();
+  renderWarehouses();
+  renderTimeline();
+  renderAnalytics();
+  renderUsers();
+  renderBarChart();
+
+  navigate('dashboard');
+  showToast('Welcome back, ' + u.name.split(' ')[0] + '! 👋', 'success');
+}
+
+function applyRoleUI() {
+  const role = STATE.role;
+  // manager-up = manager or admin
+  const isManagerUp = role === 'admin' || role === 'manager';
+  document.querySelectorAll('.manager-up').forEach(el => {
+    el.style.display = isManagerUp ? (el.tagName === 'DIV' || el.tagName === 'SPAN' ? 'block' : 'flex') : 'none';
+  });
+  // admin-only
+  const isAdmin = role === 'admin';
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.style.display = isAdmin ? (el.tagName === 'DIV' || el.tagName === 'TD' ? 'table-cell' : 'block') : 'none';
+  });
+  // Fix manager-up in flex contexts
+  document.querySelectorAll('.manager-up').forEach(el => {
+    if (isManagerUp && el.style.display === 'block' && el.classList.contains('table-toolbar') === false) {
+      // leave as block/flex from parent
+    }
+  });
+}
+
+// ══════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+  const target = document.getElementById('page-' + page);
+  if (target) target.classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick')?.includes("'" + page + "'")) n.classList.add('active');
+  });
+
+  const titles = { dashboard:'Dashboard', inventory:'Inventory', suppliers:'Suppliers', warehouses:'Warehouses', tracking:'Item Tracking', analytics:'Analytics', admin:'Admin Panel' };
+  document.getElementById('page-title').textContent = titles[page] || page;
+  STATE.currentPage = page;
+}
+
+// ══════════════════════════════════════
+// INVENTORY DATA
+// ══════════════════════════════════════
+const PRODUCTS = [
+  ['Wireless Earbuds Pro','WEP-2024-B','Electronics',4,'Alpha',79.99],
+  ['USB-C Hub 7-Port','UCH-7P-S','Accessories',7,'Beta',39.99],
+  ['Mechanical Keyboard TKL','MKB-TKL-R','Peripherals',12,'Alpha',119.99],
+  ['Laptop Stand Aluminum','LSA-ALM-1','Accessories',18,'Gamma',49.99],
+  ['27" 4K Monitor IPS','MON-4K-27','Electronics',34,'Beta',349.99],
+  ['Webcam 4K AutoFocus','WC-4K-AF','Peripherals',45,'Alpha',129.99],
+  ['Ergonomic Mouse Silent','EMS-BLK-L','Peripherals',67,'Delta',44.99],
+  ['HDMI 2.1 Cable 2m','HDMI-21-2M','Cables',120,'Beta',19.99],
+  ['USB-A to C Cable','UAC-1M-W','Cables',200,'Gamma',9.99],
+  ['RGB Desk Lamp','DL-RGB-W','Accessories',55,'Alpha',35.99],
+  ['Portable SSD 1TB','PSSD-1TB-B','Electronics',88,'Delta',89.99],
+  ['Wrist Rest Gel','WRG-BLK-M','Accessories',103,'Beta',24.99],
+  ['Noise Cancelling Headphones','NCH-PRO-B','Electronics',29,'Alpha',199.99],
+  ['Thunderbolt 4 Dock','TB4-DOC-S','Peripherals',15,'Gamma',279.99],
+  ['Gaming Chair Pro','GCP-RED-XL','Accessories',8,'Delta',399.99],
+  ['Desk Mat XL','DMAT-XL-G','Accessories',61,'Alpha',29.99],
+  ['Micro HDMI Adapter','MHDMI-AD','Cables',180,'Beta',12.99],
+  ['NVMe SSD 2TB','NVME-2T-M2','Electronics',42,'Gamma',149.99],
+  ['Stream Deck Mini','SDMK-6B','Peripherals',22,'Delta',79.99],
+  ['LED Strip 5m Smart','LEDS-5M-W','Accessories',75,'Alpha',45.99],
+];
+
+function initInventoryData() {
+  STATE.invData = PRODUCTS.map((p, i) => ({
+    id: i+1, name:p[0], sku:p[1], category:p[2], qty:p[3], warehouse:p[4], price:p[5]
+  }));
+  STATE.invFiltered = [...STATE.invData];
+}
+
+function filterInventory() {
+  const q = document.getElementById('inv-search').value.toLowerCase();
+  const wh = document.getElementById('inv-filter-wh').value;
+  const cat = document.getElementById('inv-filter-cat').value;
+  STATE.invFiltered = STATE.invData.filter(p =>
+    (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)) &&
+    (!wh || p.warehouse === wh) &&
+    (!cat || p.category === cat)
+  );
+  STATE.invPage = 1;
+  renderInventoryTable();
+}
+
+function renderInventoryTable() {
+  const perPage = 10;
+  const total = STATE.invFiltered.length;
+  const pages = Math.ceil(total / perPage);
+  const start = (STATE.invPage - 1) * perPage;
+  const slice = STATE.invFiltered.slice(start, start + perPage);
+  const isManager = STATE.role === 'admin' || STATE.role === 'manager';
+
+  const tbody = document.getElementById('inv-tbody');
+  tbody.innerHTML = slice.map(p => {
+    const qtyClass = p.qty <= 5 ? 'qty-crit' : p.qty <= 20 ? 'qty-warn' : 'qty-ok';
+    const status = p.qty <= 5 ? '<span class="stock-pill pill-critical">Critical</span>' :
+                   p.qty <= 20 ? '<span class="stock-pill pill-warning">Low</span>' :
+                   '<span class="stock-pill" style="background:var(--green-dim);color:var(--green)">In Stock</span>';
+    const actions = isManager ? `<td><div class="action-btns">
+      <button class="icon-btn" onclick="editItem(${p.id})" title="Edit">✏️</button>
+      <button class="icon-btn del" onclick="deleteItem(${p.id})" title="Delete">🗑️</button>
+    </div></td>` : '';
+    return `<tr>
+      <td><span style="font-weight:500">${p.name}</span></td>
+      <td><span class="sku-badge">${p.sku}</span></td>
+      <td><span style="font-size:12px;color:var(--text2)">${p.category}</span></td>
+      <td><span class="qty-badge ${qtyClass}">${p.qty}</span></td>
+      <td>${p.warehouse}</td>
+      <td style="font-family:var(--mono);font-size:13px">$${p.price.toFixed(2)}</td>
+      <td>${status}</td>
+      ${actions}
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text3)">No products found</td></tr>';
+
+  document.getElementById('inv-pag-info').textContent = `Showing ${start+1}–${Math.min(start+perPage, total)} of ${total}`;
+
+  const pagBtns = document.getElementById('inv-pag-btns');
+  pagBtns.innerHTML = '';
+  const addBtn = (label, pg, disabled=false) => {
+    const b = document.createElement('button');
+    b.className = 'pag-btn' + (pg === STATE.invPage ? ' active' : '');
+    b.textContent = label; b.disabled = disabled;
+    b.onclick = () => { STATE.invPage = pg; renderInventoryTable(); };
+    pagBtns.appendChild(b);
+  };
+  addBtn('‹', STATE.invPage - 1, STATE.invPage === 1);
+  for (let i = Math.max(1, STATE.invPage-1); i <= Math.min(pages, STATE.invPage+1); i++) addBtn(i, i);
+  addBtn('›', STATE.invPage + 1, STATE.invPage === pages);
+}
+
+function openAddInventory() {
+  document.getElementById('inv-modal-title').textContent = 'Add Product';
+  ['inv-f-name','inv-f-sku','inv-f-qty','inv-f-price','inv-f-desc'].forEach(id => document.getElementById(id).value = '');
+  openModal('inventory-modal');
+}
+
+function editItem(id) {
+  const p = STATE.invData.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('inv-modal-title').textContent = 'Edit Product';
+  document.getElementById('inv-f-name').value = p.name;
+  document.getElementById('inv-f-sku').value = p.sku;
+  document.getElementById('inv-f-qty').value = p.qty;
+  document.getElementById('inv-f-price').value = p.price;
+  openModal('inventory-modal');
+}
+
+function deleteItem(id) {
+  STATE.invData = STATE.invData.filter(x => x.id !== id);
+  STATE.invFiltered = STATE.invFiltered.filter(x => x.id !== id);
+  renderInventoryTable();
+  showToast('Product removed', 'info');
+}
+
+function saveInventoryItem() {
+  const name = document.getElementById('inv-f-name').value;
+  const sku = document.getElementById('inv-f-sku').value;
+  if (!name || !sku) { showToast('Name and SKU required', 'error'); return; }
+  const newItem = {
+    id: Date.now(), name, sku,
+    category: document.getElementById('inv-f-cat').value,
+    warehouse: document.getElementById('inv-f-wh').value,
+    qty: parseInt(document.getElementById('inv-f-qty').value) || 0,
+    price: parseFloat(document.getElementById('inv-f-price').value) || 0
+  };
+  STATE.invData.unshift(newItem);
+  STATE.invFiltered = [...STATE.invData];
+  closeModal('inventory-modal');
+  renderInventoryTable();
+  showToast('Product saved successfully', 'success');
+}
+
+// ══════════════════════════════════════
+// SUPPLIERS
+// ══════════════════════════════════════
+const SUPPLIERS = [
+  { name:'TechVision Ltd', contact:'James Wilson', email:'j.wilson@techvision.com', cat:'Electronics', orders:284, rating:4.8, color:'#f5a623', icon:'⚡', status:'active' },
+  { name:'GlobalParts Inc', contact:'Sarah Kim', email:'s.kim@globalparts.io', cat:'Hardware', orders:156, rating:4.5, color:'#3498db', icon:'🔧', status:'active' },
+  { name:'SwiftLogistics', contact:'Mike Torres', email:'m.torres@swiftlog.com', cat:'Logistics', orders:421, rating:4.9, color:'#2ecc71', icon:'🚚', status:'active' },
+  { name:'ApexComponents', contact:'Lisa Zhang', email:'l.zhang@apex.co', cat:'Electronics', orders:98, rating:4.2, color:'#9b59b6', icon:'💎', status:'active' },
+  { name:'MegaDistrib', contact:'Tom Brown', email:'t.brown@megadist.com', cat:'Accessories', orders:311, rating:4.6, color:'#e74c3c', icon:'📦', status:'inactive' },
+  { name:'ProSource EU', contact:'Anna Müller', email:'a.muller@prosource.eu', cat:'Cables', orders:187, rating:4.7, color:'#1abc9c', icon:'🌐', status:'active' },
+];
+
+function renderSuppliers() {
+  document.getElementById('suppliers-grid').innerHTML = SUPPLIERS.map(s => `
+    <div class="supplier-card" onclick="showSupplierDetail('${s.name}')">
+      <div class="sup-avatar" style="background:${s.color}20;border:1px solid ${s.color}40">${s.icon}</div>
+      <div class="sup-name">${s.name}</div>
+      <div class="sup-contact">
+        <span class="sup-status-dot" style="background:${s.status==='active'?'var(--green)':'var(--text3)'}"></span>
+        ${s.contact} · ${s.cat}
+      </div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:12px">${s.email}</div>
+      <div class="sup-stats">
+        <div class="sup-stat"><strong>${s.orders}</strong>Orders</div>
+        <div class="sup-stat"><strong>⭐ ${s.rating}</strong>Rating</div>
+        <div class="sup-stat"><strong style="color:${s.status==='active'?'var(--green)':'var(--text3)'}">${s.status.toUpperCase()}</strong>Status</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showSupplierDetail(name) {
+  const s = SUPPLIERS.find(x => x.name === name);
+  if (!s) return;
+  showToast(`Viewing ${s.name} — ${s.orders} orders`, 'info');
+}
+
+function openAddSupplier() { openModal('supplier-modal'); }
+function saveSupplier() { closeModal('supplier-modal'); showToast('Supplier added successfully', 'success'); }
+
+// ══════════════════════════════════════
+// WAREHOUSES
+// ══════════════════════════════════════
+const WAREHOUSES = [
+  { name:'Warehouse Alpha', loc:'New York, USA', cap:82, items:1840, skus:312, staff:24, color:'linear-gradient(90deg,#f5a623,#e6880a)', icon:'🏭' },
+  { name:'Warehouse Beta', loc:'London, UK', cap:47, items:950, skus:198, staff:16, color:'linear-gradient(90deg,var(--blue),#2980b9)', icon:'🏗️' },
+  { name:'Warehouse Gamma', loc:'Tokyo, Japan', cap:91, items:2100, skus:445, staff:32, color:'linear-gradient(90deg,var(--red),#c0392b)', icon:'🏢' },
+  { name:'Warehouse Delta', loc:'Sydney, AU', cap:33, items:620, skus:134, staff:11, color:'linear-gradient(90deg,var(--green),#27ae60)', icon:'📦' },
+  { name:'Warehouse Epsilon', loc:'Dubai, UAE', cap:58, items:1100, skus:221, staff:18, color:'linear-gradient(90deg,var(--purple),#8e44ad)', icon:'🏛️' },
+  { name:'Warehouse Zeta', loc:'Singapore', cap:71, items:1430, skus:289, staff:22, color:'linear-gradient(90deg,#1abc9c,#16a085)', icon:'🏬' },
+];
+
+function renderWarehouses() {
+  document.getElementById('warehouses-grid').innerHTML = WAREHOUSES.map(w => `
+    <div class="warehouse-card">
+      <div class="wh-header">
+        <div>
+          <div class="wh-name">${w.name}</div>
+          <div class="wh-loc">📍 ${w.loc}</div>
+        </div>
+        <div class="wh-icon">${w.icon}</div>
+      </div>
+      <div class="wh-capacity-bar">
+        <div class="cap-label"><span>Capacity Used</span><span>${w.cap}%</span></div>
+        <div class="cap-track"><div class="cap-fill" style="width:${w.cap}%;background:${w.color}"></div></div>
+      </div>
+      <div class="wh-stats">
+        <div class="whs-item"><div class="whs-val">${w.items.toLocaleString()}</div><div class="whs-label">Items</div></div>
+        <div class="whs-item"><div class="whs-val">${w.skus}</div><div class="whs-label">SKUs</div></div>
+        <div class="whs-item"><div class="whs-val">${w.staff}</div><div class="whs-label">Staff</div></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════
+// TIMELINE
+// ══════════════════════════════════════
+const TIMELINE_DATA = [
+  { type:'in', title:'Stock Received', detail:'200 units from TechVision Ltd', wh:'Alpha', date:'Mar 25, 2026 09:14', color:'var(--green)', badge:'INBOUND' },
+  { type:'out', title:'Order Dispatched', detail:'45 units · Order #ORD-8821', wh:'Alpha', date:'Mar 24, 2026 16:30', color:'var(--amber)', badge:'OUTBOUND' },
+  { type:'transfer', title:'Warehouse Transfer', detail:'60 units Alpha → Beta', wh:'Alpha/Beta', date:'Mar 23, 2026 11:05', color:'var(--blue)', badge:'TRANSFER' },
+  { type:'out', title:'Order Dispatched', detail:'30 units · Order #ORD-8790', wh:'Alpha', date:'Mar 22, 2026 14:18', color:'var(--amber)', badge:'OUTBOUND' },
+  { type:'in', title:'Stock Received', detail:'120 units from TechVision Ltd', wh:'Alpha', date:'Mar 20, 2026 10:00', color:'var(--green)', badge:'INBOUND' },
+  { type:'adj', title:'Inventory Adjustment', detail:'−3 units (damaged)', wh:'Alpha', date:'Mar 18, 2026 15:45', color:'var(--red)', badge:'ADJUSTMENT' },
+];
+
+function renderTimeline() {
+  document.getElementById('timeline-items').innerHTML = TIMELINE_DATA.map(t => `
+    <div class="tl-item">
+      <div class="tl-dot" style="background:${t.color}"></div>
+      <div class="tl-content">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div class="tl-title">${t.title}</div>
+          <span class="tl-badge" style="background:${t.color}20;color:${t.color}">${t.badge}</span>
+        </div>
+        <div class="tl-meta">
+          <span>${t.detail}</span>
+          <span>🏗️ ${t.wh}</span>
+          <span>🕐 ${t.date}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════
+// ANALYTICS
+// ══════════════════════════════════════
+function renderAnalytics() {
+  // Revenue line chart SVG
+  const months = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
+  const vals = [180,195,210,225,195,240,265,250,280,260,270,284];
+  const maxV = Math.max(...vals);
+  const pts = vals.map((v,i) => `${i * 500/11},${140 - (v/maxV)*120}`).join(' ');
+  const areapts = `0,140 ${pts} ${500},140`;
+  const svg = document.getElementById('revenue-chart');
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="rg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f5a623" stop-opacity="0.3"/>
+        <stop offset="100%" stop-color="#f5a623" stop-opacity="0.02"/>
+      </linearGradient>
+    </defs>
+    <polygon points="${areapts}" fill="url(#rg)"/>
+    <polyline points="${pts}" fill="none" stroke="#f5a623" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    ${vals.map((v,i) => `
+      <circle cx="${i*500/11}" cy="${140-(v/maxV)*120}" r="3.5" fill="#f5a623"/>
+      <text x="${i*500/11}" y="158" fill="#5a5a7a" font-size="10" text-anchor="middle" font-family="Space Grotesk">${months[i]}</text>
+      <text x="${i*500/11}" y="${130-(v/maxV)*120}" fill="#9090b0" font-size="9" text-anchor="middle" font-family="Space Grotesk">$${v}K</text>
+    `).join('')}
+  `;
+
+  // Donut chart
+  const categories = [
+    { name:'Electronics', val:42, color:'#f5a623' },
+    { name:'Accessories', val:28, color:'#3498db' },
+    { name:'Peripherals', val:18, color:'#2ecc71' },
+    { name:'Cables', val:12, color:'#9b59b6' },
+  ];
+  let startAngle = -Math.PI / 2;
+  const cx=100, cy=80, r=55, inner=35;
+  let paths = '';
+  categories.forEach(c => {
+    const angle = (c.val / 100) * 2 * Math.PI;
+    const x1=cx+r*Math.cos(startAngle), y1=cy+r*Math.sin(startAngle);
+    const x2=cx+r*Math.cos(startAngle+angle), y2=cy+r*Math.sin(startAngle+angle);
+    const xi1=cx+inner*Math.cos(startAngle), yi1=cy+inner*Math.sin(startAngle);
+    const xi2=cx+inner*Math.cos(startAngle+angle), yi2=cy+inner*Math.sin(startAngle+angle);
+    const large = angle > Math.PI ? 1 : 0;
+    paths += `<path d="M${xi1},${yi1} A${inner},${inner} 0 ${large} 1 ${xi2},${yi2} L${x2},${y2} A${r},${r} 0 ${large} 0 ${x1},${y1} Z" fill="${c.color}" opacity="0.85"/>`;
+    startAngle += angle;
+  });
+  const legend = categories.map((c,i) => `
+    <rect x="5" y="${145+i*14}" width="8" height="8" rx="2" fill="${c.color}"/>
+    <text x="18" y="${153+i*14}" fill="#9090b0" font-size="10" font-family="Space Grotesk">${c.name} ${c.val}%</text>
+  `).join('');
+  document.getElementById('donut-chart').innerHTML = paths +
+    `<text x="${cx}" y="${cy+5}" fill="#f0f0f8" font-size="14" font-weight="700" text-anchor="middle" font-family="Space Grotesk">100%</text>` + legend;
+
+  // Top products
+  const topProds = [
+    { name:'27" 4K Monitor', rev:'$48.2K', pct:92 },
+    { name:'Noise Cancelling HP', rev:'$38.6K', pct:74 },
+    { name:'Thunderbolt 4 Dock', rev:'$31.5K', pct:60 },
+    { name:'Portable SSD 1TB', rev:'$24.8K', pct:48 },
+    { name:'Webcam 4K AF', rev:'$18.2K', pct:35 },
+  ];
+  document.getElementById('top-products').innerHTML = topProds.map(p => `
+    <div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+        <span>${p.name}</span><span style="color:var(--amber);font-weight:600">${p.rev}</span>
+      </div>
+      <div class="cap-track"><div class="cap-fill" style="width:${p.pct}%;background:linear-gradient(90deg,#f5a623,#e6880a)"></div></div>
+    </div>
+  `).join('');
+
+  // AI Forecast
+  const forecasts = [
+    { label:'Earbuds Pro', change:'+28%', pct:78, up:true },
+    { label:'USB-C Hub', change:'+15%', pct:55, up:true },
+    { label:'HDMI Cables', change:'-8%', pct:32, up:false },
+    { label:'Webcam 4K', change:'+42%', pct:90, up:true },
+  ];
+  document.getElementById('forecast-bars').innerHTML = forecasts.map(f => `
+    <div class="forecast-bar">
+      <div class="fb-label">
+        <span style="font-size:12px">${f.label}</span>
+        <span style="font-size:12px;font-weight:600;color:${f.up?'var(--green)':'var(--red)'}">${f.change}</span>
+      </div>
+      <div class="fb-track"><div class="fb-fill" style="width:${f.pct}%;background:${f.up?'linear-gradient(90deg,var(--purple),#8e44ad)':'linear-gradient(90deg,var(--red),#c0392b)'}"></div></div>
+    </div>
+  `).join('');
+}
+
+function renderBarChart() {
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const inbound = [240,180,320,260,290,140,80];
+  const outbound = [180,220,250,210,320,120,60];
+  const max = Math.max(...inbound, ...outbound);
+  document.getElementById('stock-bar-chart').innerHTML = days.map((d,i) => `
+    <div class="bar-wrap">
+      <div class="bar" style="height:${(inbound[i]/max)*90}px;background:linear-gradient(180deg,var(--amber),var(--amber-dim))"></div>
+      <div class="bar" style="height:${(outbound[i]/max)*90}px;background:linear-gradient(180deg,var(--blue),var(--blue-dim))"></div>
+      <div class="bar-label">${d}</div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════
+// ADMIN / USERS
+// ══════════════════════════════════════
+const USERS_DATA = [
+  { name:'Alex Morgan', email:'admin@honeybadger.io', role:'admin', wh:'All', active:'2m ago', status:'active' },
+  { name:'Maria Chen', email:'manager@honeybadger.io', role:'manager', wh:'Alpha, Beta', active:'1h ago', status:'active' },
+  { name:'Sam Patel', email:'sales@honeybadger.io', role:'sales', wh:'View Only', active:'3h ago', status:'active' },
+  { name:'Tom Wright', email:'tom@honeybadger.io', role:'manager', wh:'Gamma', active:'1d ago', status:'active' },
+  { name:'Lisa Kumar', email:'lisa@honeybadger.io', role:'sales', wh:'View Only', active:'2d ago', status:'inactive' },
+];
+
+function renderUsers() {
+  document.getElementById('users-tbody').innerHTML = USERS_DATA.map(u => `
+    <tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#f5a623,#9b59b6);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">
+            ${u.name.split(' ').map(n=>n[0]).join('')}
+          </div>
+          <span style="font-weight:500;font-size:13px">${u.name}</span>
+        </div>
+      </td>
+      <td style="font-size:13px;color:var(--text2)">${u.email}</td>
+      <td><span class="user-role-badge role-${u.role}">${u.role.toUpperCase()}</span></td>
+      <td style="font-size:12px;color:var(--text3)">${u.wh}</td>
+      <td style="font-size:12px;color:var(--text3)">${u.active}</td>
+      <td><span class="stock-pill ${u.status==='active'?'':'pill-warning'}" style="${u.status==='active'?'background:var(--green-dim);color:var(--green)':''}">${u.status.toUpperCase()}</span></td>
+      <td>
+        <div class="action-btns">
+          <button class="icon-btn" title="Edit Role">✏️</button>
+          <button class="icon-btn del" title="Remove User">🗑️</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openAddUser() { openModal('user-modal'); }
+function saveUser() { closeModal('user-modal'); showToast('User created successfully', 'success'); }
+
+// ══════════════════════════════════════
+// CHATBOT
+// ══════════════════════════════════════
+let chatOpen = false;
+
+function toggleChat() {
+  chatOpen = !chatOpen;
+  document.getElementById('chat-window').classList.toggle('open', chatOpen);
+  if (chatOpen) {
+    document.querySelector('.fab-notif').style.display = 'none';
+    document.getElementById('chat-input').focus();
+  }
+}
+
+const CHAT_RESPONSES = {
+  'how many items': () => `📦 You currently have **4,821 total items** across all warehouses:\n• Alpha: 1,840\n• Beta: 950\n• Gamma: 2,100\n• Delta: 620\n• Others: ~800+`,
+  'low stock': () => `⚠️ **23 items** are below threshold:\n• Wireless Earbuds Pro — 4 units 🔴\n• USB-C Hub 7-Port — 7 units 🔴\n• Mechanical Keyboard — 12 units 🟡\n• Laptop Stand — 18 units 🟡\n...and 19 more.`,
+  'top supplier': () => `🏆 Your top supplier is **SwiftLogistics** with 421 orders and a 4.9⭐ rating.\n\nRunners-up:\n2. TechVision Ltd — 284 orders\n3. MegaDistrib — 311 orders`,
+  'revenue': () => `💰 Monthly revenue this month: **$284,000** (+12.8% MoM)\n\nTop earner: 27" 4K Monitor — $48.2K\n\nQ1 total: ~$814K (on track for record quarter)`,
+  'export': () => `📋 For a new store, I recommend exporting:\n1. Wireless Earbuds Pro (high demand)\n2. USB-C Hub 7-Port (fast mover)\n3. 27" 4K Monitor (high revenue)\n4. Webcam 4K AutoFocus (+42% forecast)\n\nShall I generate a CSV report?`,
+  'warehouse': () => `🏗️ Warehouse status:\n• **Gamma** is at 91% capacity — needs attention!\n• **Alpha** is at 82% — monitor closely\n• **Delta** has most room at 33%\n\nConsider transferring slow movers to Delta.`,
+  'default': () => `🤔 I can help you with inventory queries! Try asking:\n• "How many items left?"\n• "What are the low stock items?"\n• "Top supplier?"\n• "Revenue this month?"`
+};
+
+function getBotResponse(msg) {
+  const lower = msg.toLowerCase();
+  for (const [key, fn] of Object.entries(CHAT_RESPONSES)) {
+    if (key !== 'default' && lower.includes(key)) return fn();
+  }
+  return CHAT_RESPONSES.default();
+}
+
+function sendSuggestion(el) {
+  document.getElementById('chat-input').value = el.textContent;
+  sendChat();
+}
+
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+
+  appendChatMsg(msg, 'user');
+  showTyping();
+
+  setTimeout(() => {
+    removeTyping();
+    appendChatMsg(getBotResponse(msg), 'bot');
+  }, 800 + Math.random() * 600);
+}
+
+function appendChatMsg(text, type) {
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'chat-msg ' + type;
+  div.innerHTML = `<div class="msg-bubble">${text.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</div><div class="msg-time">${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showTyping() {
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'chat-msg bot'; div.id = 'typing-indicator';
+  div.innerHTML = `<div class="msg-bubble"><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+// ══════════════════════════════════════
+// MODALS + TOASTS + UTILS
+// ══════════════════════════════════════
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
+
+function showToast(msg, type='info') {
+  const tc = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast toast-' + type;
+  const icons = { success:'✅', error:'❌', info:'ℹ️' };
+  t.innerHTML = `<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  tc.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ══════════════════════════════════════
+// AUTO-LOGIN IF TOKEN EXISTS
+// ══════════════════════════════════════
+window.addEventListener('load', () => {
+  const token = localStorage.getItem('hb_token');
+  const user = localStorage.getItem('hb_user');
+  if (token && user) {
+    STATE.token = token;
+    STATE.user = JSON.parse(user);
+    STATE.role = STATE.user.role;
+    initApp();
+  }
+});
+</script>
+</body>
+</html>
